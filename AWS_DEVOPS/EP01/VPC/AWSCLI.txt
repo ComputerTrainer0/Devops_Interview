@@ -1,0 +1,58 @@
+================================
+VPC Setup:
+================================
+
+AWS CLI:
+================================
+
+export AWS_DEFAULT_REGION=eu-west-2
+export AWS_PAGER=""
+
+VPC_ID=$(aws ec2 describe-vpcs \
+  --filters \
+  "Name=tag:Name,Values=digital-health-dev-vpc" \
+  --query 'Vpcs[0].VpcId' \
+  --output text)
+
+aws ec2 describe-vpcs \
+  --vpc-ids "$VPC_ID" \
+  --query 'Vpcs[].{
+    CIDR:CidrBlock,
+    State:State,
+    Default:IsDefault
+  }' \
+  --output table
+
+aws ec2 describe-subnets \
+  --filters "Name=vpc-id,Values=$VPC_ID" \
+  --query 'Subnets[].{
+    Name:Tags[?Key==`Name`]|[0].Value,
+    CIDR:CidrBlock,
+    AZ:AvailabilityZone,
+    FreeIPs:AvailableIpAddressCount
+  }' \
+  --output table
+
+aws ec2 describe-route-tables \
+  --filters "Name=vpc-id,Values=$VPC_ID" \
+  --query 'RouteTables[].{
+    Name:Tags[?Key==`Name`]|[0].Value,
+    Routes:Routes
+  }' \
+  --output json
+
+aws ec2 describe-vpc-attribute \
+  --vpc-id "$VPC_ID" \
+  --attribute enableDnsSupport
+
+aws ec2 describe-vpc-attribute \
+  --vpc-id "$VPC_ID" \
+  --attribute enableDnsHostnames
+
+
+
+================================
+
+
+
+
