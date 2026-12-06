@@ -1,4 +1,3 @@
-
 #!/usr/bin/env bash
 
 set -euo pipefail
@@ -8,18 +7,16 @@ export AWS_DEFAULT_REGION=eu-west-2
 export AWS_PAGER=""
 
 REGION="eu-west-2"
-PREFIX="dh-cli-demo"
+PREFIX="demo1"
 
 ec2() {
     aws ec2 --region "$REGION" "$@"
 }
 
 # Require the exact VPC ID as an argument.
-
 VPC_ID="${1:?Usage: bash delete-vpc.sh vpc-ID}"
 
 # Verify that this is our CLI demo VPC.
-
 MATCH=$(ec2 describe-vpcs \
     --filters "Name=vpc-id,Values=$VPC_ID" \
               "Name=tag:Name,Values=${PREFIX}-vpc" \
@@ -33,7 +30,6 @@ if [[ "$MATCH" != "1" ]]; then
 fi
 
 # Stop if network interfaces exist.
-
 ENIS=$(ec2 describe-network-interfaces \
     --filters "Name=vpc-id,Values=$VPC_ID" \
     --query 'length(NetworkInterfaces)' \
@@ -55,7 +51,6 @@ if [[ "$CONFIRM" != "$VPC_ID" ]]; then
 fi
 
 # 1. Disassociate custom route tables.
-
 echo "Disassociating route tables..."
 
 ASSOCIATIONS=$(ec2 describe-route-tables \
@@ -71,7 +66,6 @@ do
 done
 
 # 2. Delete the public internet route.
-
 echo "Deleting public internet route..."
 
 PUBLIC_RT=$(ec2 describe-route-tables \
@@ -95,7 +89,6 @@ if [[ -n "$PUBLIC_RT" && "$PUBLIC_RT" != "None" ]]; then
 fi
 
 # 3. Delete custom route tables.
-
 echo "Deleting custom route tables..."
 
 ROUTE_TABLES=$(ec2 describe-route-tables \
@@ -110,7 +103,6 @@ do
 done
 
 # 4. Delete subnets.
-
 echo "Deleting subnets..."
 
 SUBNETS=$(ec2 describe-subnets \
@@ -125,7 +117,6 @@ do
 done
 
 # 5. Detach and delete the Internet Gateway.
-
 echo "Deleting Internet Gateway..."
 
 GATEWAYS=$(ec2 describe-internet-gateways \
@@ -145,7 +136,6 @@ do
 done
 
 # 6. Delete VPC.
-
 echo "Deleting VPC..."
 
 ec2 delete-vpc --vpc-id "$VPC_ID"
