@@ -1,11 +1,15 @@
-================================
-VPC Setup:
-================================
+#!/usr/bin/env bash
+set -euo pipefail
 
-AWS CLI:
-================================
-Creation
+export AWS_PROFILE=aws-terraform
+export AWS_DEFAULT_REGION=eu-west-2
+export AWS_PAGER=""
 
+PREFIX="demo1"
+REGION="eu-west-2"
+VPC_CIDR="10.100.0.0/16"
+
+# Step 1 - Create the VPC
 VPC_ID=$(aws ec2 create-vpc \
     --region "$REGION" \
     --cidr-block "$VPC_CIDR" \
@@ -19,6 +23,7 @@ echo "VPC ID: $VPC_ID"
 
 aws ec2 wait vpc-available --vpc-ids "$VPC_ID"
 
+# Step 2 - Enable DNS
 aws ec2 modify-vpc-attribute \
     --vpc-id "$VPC_ID" \
     --enable-dns-support Value=true
@@ -27,6 +32,7 @@ aws ec2 modify-vpc-attribute \
     --vpc-id "$VPC_ID" \
     --enable-dns-hostnames Value=true
 
+# Step 3 - Create six subnets
 create_subnet() {
     aws ec2 create-subnet \
         --vpc-id "$VPC_ID" \
@@ -39,15 +45,10 @@ create_subnet() {
 }
 
 PUBLIC_2A=$(create_subnet "10.100.0.0/20" "eu-west-2a" "public")
-
 PUBLIC_2B=$(create_subnet "10.100.16.0/20" "eu-west-2b" "public")
-
 APP_2A=$(create_subnet "10.100.32.0/20" "eu-west-2a" "app")
-
 APP_2B=$(create_subnet "10.100.48.0/20" "eu-west-2b" "app")
-
 DB_2A=$(create_subnet "10.100.64.0/20" "eu-west-2a" "db")
-
 DB_2B=$(create_subnet "10.100.80.0/20" "eu-west-2b" "db")
 
 aws ec2 wait subnet-available --subnet-ids \
@@ -72,6 +73,7 @@ do
         --no-map-public-ip-on-launch
 done
 
+# Step 4 - Create and attach the Internet Gateway
 IGW_ID=$(aws ec2 create-internet-gateway \
     --tag-specifications \
     "ResourceType=internet-gateway,Tags=[{Key=Name,Value=${PREFIX}-igw},{Key=ManagedBy,Value=AWS-CLI}]" \
@@ -84,7 +86,7 @@ aws ec2 attach-internet-gateway \
     --internet-gateway-id "$IGW_ID" \
     --vpc-id "$VPC_ID"
 
-
+# Step 5 - Create three route tables
 create_route_table() {
     aws ec2 create-route-table \
         --vpc-id "$VPC_ID" \
@@ -102,13 +104,13 @@ echo "Public Route Table: $PUBLIC_RT"
 echo "App Route Table:    $APP_RT"
 echo "DB Route Table:     $DB_RT"
 
-
+# Step 6 - Create the public internet route
 aws ec2 create-route \
     --route-table-id "$PUBLIC_RT" \
     --destination-cidr-block 0.0.0.0/0 \
     --gateway-id "$IGW_ID"
 
-
+# Step 7 - Associate the subnets with their route tables
 aws ec2 associate-route-table \
     --subnet-id "$PUBLIC_2A" \
     --route-table-id "$PUBLIC_RT"
@@ -133,31 +135,5 @@ aws ec2 associate-route-table \
     --subnet-id "$DB_2B" \
     --route-table-id "$DB_RT"
 
-Vertification:
-
-aws ec2 describe-vpcs \
-    --vpc-ids "$VPC_ID" \
-    --output table
-
-
-aws ec2 describe-subnets \
-    --filters "Name=vpc-id,Values=$VPC_ID" \
-    --query 'Subnets[].{
-        Name:Tags[?Key==`Name`]|[0].Value,
-        ID:SubnetId,
-        CIDR:CidrBlock,
-        AZ:AvailabilityZone,
-        PublicIP:MapPublicIpOnLaunch
-    }' \
-    --output table
-
-
-aws ec2 describe-route-tables \
-    --filters "Name=vpc-id,Values=$VPC_ID" \
-    --output table
-
-aws ec2 describe-internet-gateways \
-    --filters "Name=attachment.vpc-id,Values=$VPC_ID" \
-    --output table
-
-====
+echo "SUCCESS: CLI demo VPC created: $VPC_ID"
+echo "Cleanup command: bash delete-vpc.sh $VPC_ID"
